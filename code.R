@@ -85,28 +85,6 @@ tab1 <- CreateTableOne(vars = vars_to_test,
                         printToggle = FALSE)
 write.csv(tab1_printable, "Clinical_Comparison_by_Subtype.csv")
 print(tab1_printable)
-# p-tau181
-ggboxplot(final_output, x = "NMF_Subtype", y = "PTAU", 
-          fill = "NMF_Subtype", palette = "jco", 
-          add = "jitter", alpha = 0.5) +
-  stat_compare_means(method = "anova") + 
-  stat_compare_means(comparisons = list(c("1", "2"), c("2", "3"), c("1", "3")), 
-                     label = "p.signif") + 
-  labs(title = "CSF p-tau Levels across NMF Subtypes",
-       subtitle = "Testing if molecular subtypes reflect Tau burden intensity",
-       y = "CSF p-tau (pg/mL)", x = "NMF Subtype") +
-  theme_minimal()
-# Abeta 42
-ggboxplot(final_output, x = "NMF_Subtype", y = "ABETA42", 
-          fill = "NMF_Subtype", palette = "jco", 
-          add = "jitter", alpha = 0.5) +
-  stat_compare_means(method = "anova") + 
-  stat_compare_means(comparisons = list(c("1", "2"), c("2", "3"), c("1", "3")), 
-                     label = "p.signif") + 
-  labs(title = "CSF Abeta42 Levels across NMF Subtypes",
-       subtitle = "Testing if molecular subtypes reflect Abeta42 burden intensity",
-       y = "CSF Abeta42 (pg/mL)", x = "NMF Subtype") +
-  theme_minimal()
 
 
 # Prepare for longitudinal analysis
@@ -161,7 +139,7 @@ get_survival_info_by_age <- function(target_rid) {
   }
   return(res)
 }
-message("正在基于年龄差值计算生存时间...")
+message("Survive Time...")
 survival_results <- do.call(rbind, lapply(unique(nmf_data$RID), get_survival_info_by_age))
 part1 <- nmf_data[, 1:24]
 part_protein <- nmf_data[, 25:ncol(nmf_data)]
@@ -288,7 +266,7 @@ ggplot(plot_data, aes(x = HR, y = Subtype, color = Model, group = Model)) +
   geom_text(aes(label = sprintf("%.2f", HR)), 
             position = position_dodge(width = 0.6), 
             vjust = -1.2, show.legend = FALSE, size = 3.5) +
-  scale_x_log10(expand = expansion(mult = c(0.1, 0.3))) + # 给右侧留出空间
+  scale_x_log10(expand = expansion(mult = c(0.1, 0.3))) + 
   theme_minimal()
 # visualization2
 get_cox_res <- function(ref_group) {
@@ -423,7 +401,7 @@ p_forest <- ggplot(plot_data_forest, aes(x = estimate, y = Domain, color = Compa
                                 "Subtype 1 vs 3" = "#EBCC2A")) +
   labs(title = "Annual Slope Differences",
        subtitle = "Estimate < 0",
-       x = "Estimate ± 95% CI", y = "") +
+       x = "Estimate (95% CI)", y = "") +
   theme_bw() +
   theme(legend.position = "bottom", plot.title = element_text(hjust = 0.5, face = "bold"))
 print(p_forest)
@@ -435,7 +413,7 @@ plot_traj_internal <- function(model, title) {
     geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.15, color = NA) +
     scale_color_manual(values = c("1" = "#F21A00", "2" = "#3B9AB2", "3" = "#EBCC2A")) +
     scale_fill_manual(values = c("1" = "#F21A00", "2" = "#3B9AB2", "3" = "#EBCC2A")) +
-    labs(title = title, x = "随访年数", y = "预测得分") +
+    labs(title = title, x = "time", y = "score") +
     theme_classic(base_size = 9) +
     theme(legend.position = "none", plot.title = element_text(hjust = 0.5, size = 10, face = "bold"))
 }
@@ -444,7 +422,7 @@ for (domain in cognitive_domains) {
   traj_plots[[domain]] <- plot_traj_internal(all_models[[domain]], domain)
 }
 p_traj_combined <- (traj_plots[[1]] | traj_plots[[2]] | traj_plots[[3]] | traj_plots[[4]]) /
-  (traj_plots[[5]] | traj_plots[[6]] | traj_plots[[7]] | traj_plots[[8]]) +
+  (traj_plots[[5]] | traj_plots[[6]] ) +
   plot_layout(guides = 'collect') & 
   theme(legend.position = "bottom")
 print(p_traj_combined)
@@ -501,7 +479,7 @@ extract_pathway_genes <- function(enrich_obj, term_name) {
   target_row <- res_df %>% 
     filter(tolower(Description) == tolower(term_name))
   if (nrow(target_row) == 0) {
-    warning(paste("未在富集结果中找到通路:", term_name))
+    warning(paste("no pathway:", term_name))
     return(NULL)
   }
   genes <- target_row$geneID %>% 
@@ -523,7 +501,7 @@ for (pathway_name in names(pathway_list)) {
     message(paste("path", pathway_name, ":", length(present_genes), "proteins"))
     df_scores[[pathway_name]] <- rowMeans(df_zscore[, present_genes], na.rm = TRUE)
   } else {
-    warning(paste("warning：", pathway_name, "no proteins！"))
+    warning(paste("warning:", pathway_name, "no proteins!"))
   }
 }
 # visualization
@@ -532,7 +510,7 @@ plot_data <- df_scores %>%
                names_to = "Pathway", values_to = "Score")
 p_compare <- ggboxplot(plot_data, x = "NMF_Subtype", y = "Score",
                        fill = "NMF_Subtype", facet.by = "Pathway",
-                       palette = c("#3B9AB2", "#F21A00", "#E1AF00"), # 对应 Sub 1, 2, 3
+                       palette = c("#3B9AB2", "#F21A00", "#E1AF00"),
                        add = "jitter", outlier.shape = NA) +
   stat_compare_means(label = "p.signif", method = "anova") + 
   labs(title = "Core Pathway Activity Scores by NMF Subtype",
@@ -688,7 +666,6 @@ df_lmm <- df_raw %>%
   ) %>%
   filter(!is.na(Load_Status))
 
-# 定义认知域
 cognitive_domains <- c("MMSE", "mPACCdigit", 
                        "ADNI_MEM", "ADNI_EF",
                        "ADNI_LAN", "ADNI_VS")
@@ -709,8 +686,8 @@ plot_data_forest <- bind_rows(all_results)
 p_forest <- ggplot(plot_data_forest, aes(x = estimate, y = Domain)) +
   geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
   geom_pointrange(aes(xmin = conf.low, xmax = conf.high), color = "#F21A00", size = 0.8) +
-  labs(title = "Ratio 高负荷组的额外下降速率 (Slope Difference)",
-       subtitle = "Estimate < 0 表示比 Low Load 组下降更快",
+  labs(title = "Slope Difference",
+       subtitle = "Estimate < 0, Low Load group showed  a faster rate of decline",
        x = "Annual Slope Difference (High vs Low Load)", y = "") +
   theme_bw() +
   theme(plot.title = element_text(hjust = 0.5, face = "bold"))
@@ -732,7 +709,7 @@ for (domain in cognitive_domains) {
   traj_plots[[domain]] <- plot_traj_internal(all_models[[domain]], domain)
 }
 p_traj_combined <- (traj_plots[[1]] | traj_plots[[2]] | traj_plots[[3]] | traj_plots[[4]]) /
-  (traj_plots[[5]] | traj_plots[[6]] | traj_plots[[7]] | traj_plots[[8]]) +
+  (traj_plots[[5]] | traj_plots[[6]]) +
   plot_layout(guides = 'collect') & 
   theme(legend.position = "bottom")					   
 print(p_traj_combined)
@@ -777,7 +754,7 @@ df_diag$Ratio_Pure <- residuals(mod_residual_extract)
 vif_master_list <- list()
 residual_master_list <- list()		
 for (domain in cognitive_domains) {
-  message(paste("正在深度诊断认知域:", domain))
+  message(paste("cognition:", domain))
   f_vif <- as.formula(paste(domain, "~ (ABETA_Z + Ratio_Z + PTAU_Z) * Years_bl + AGE_bl + Gender + Edu + APOE4 + (1 + Years_bl | RID)"))
   try({
     m_vif <- lmer(f_vif, data = df_diag, control = lmer_control)
